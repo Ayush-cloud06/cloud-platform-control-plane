@@ -2,19 +2,25 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Workload boundary denies disabling, deleting or re-policying the telemetry KMS key, and deleting or changing the security alert topic.
+
 ## [1.0.0] - 2026-09-28
 
-A ground-up rework of the prototype into a tested, documented, audit-traceable module. **Breaking:** module layout, resource addresses and variables have all changed. The prototype could not be applied successfully (see *Fixed*), so there is no state to migrate.
+My first version (v0) was a prototype. Reviewing it before a real deployment showed me that it would have failed on `apply`, so I rebuilt it as a tested, documented module. **Breaking:** module layout, resource addresses and variables have all changed. v0 was never applied, so there is no state to migrate.
 
-### Fixed
+### Lessons from v0
 
-- **CloudTrail could not deliver logs.** The trail bucket had no bucket policy granting `cloudtrail.amazonaws.com` `s3:GetBucketAcl` and `s3:PutObject`, so creating the trail failed with `InsufficientS3BucketPolicyException`.
-- **SIEM Firehose role was invalid and unusable.** The trust policy version was `"2012=10-17"`. The role had no permissions to write to S3. Firehose had no data source. It targeted the CloudTrail evidence bucket, which mixes SIEM output into audit evidence.
-- **"Quota enforcement" raised the limit instead.** `aws_servicequotas_service_quota` submits increase requests. Setting the VPC quota to 10 raised it from the default of 5 ([ADR 0004](docs/adr/0004-quota-monitoring-not-enforcement.md)).
-- **Automation role was trusted by EC2, not CI.** Any EC2 instance profile could assume a PowerUser role, and no CI system could.
-- **Permission boundary listed `vpc:*`.** That is not an IAM service prefix; VPC actions live under `ec2:`.
-- **Compliance mapping cited withdrawn and incorrect control IDs.** It used ISO/IEC 27001:2013 numbering (e.g. A.12.4.1) and TISAX IDs that did not match the VDA ISA catalogue.
-- **README described files and features that did not exist**, such as `enterprise_strict.tfvars`, `provider.tf` and "tamper-proof" storage.
+- **Test the delivery path, not only the resource.** The trail bucket had no bucket policy for `cloudtrail.amazonaws.com`, so creating the trail would have failed with `InsufficientS3BucketPolicyException`.
+- **Keep exports away from evidence.** The SIEM Firehose wrote to the CloudTrail evidence bucket, had no data source or S3 permissions, and its trust policy had a mistyped version (`"2012=10-17"`). It now has its own role and staging bucket.
+- **Read what the API does, not what the name suggests.** `aws_servicequotas_service_quota` submits increase requests. Setting the VPC quota to 10 raised it from the default of 5 ([ADR 0004](docs/adr/0004-quota-monitoring-not-enforcement.md)).
+- **Check who can assume a role.** The automation role trusted EC2, so any instance profile could use a PowerUser role and no CI system could.
+- **Validate IAM prefixes.** The permission boundary listed `vpc:*`, which is not a service prefix; VPC actions live under `ec2:`.
+- **Map to the current standard.** The mapping used ISO/IEC 27001:2013 numbering (e.g. A.12.4.1) and TISAX IDs that did not match the VDA ISA catalogue.
+- **Document only what exists.** The README described files and features that were not there, such as `enterprise_strict.tfvars`, `provider.tf` and "tamper-proof" storage.
 
 ### Added
 
