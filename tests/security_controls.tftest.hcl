@@ -284,6 +284,22 @@ run "human_roles_require_mfa_and_no_ci_role_by_default" {
   }
 
   assert {
+    condition = anytrue([
+      for s in jsondecode(aws_iam_policy.workload_boundary.policy).Statement :
+      s.Effect == "Deny" && contains(s.Action, "kms:ScheduleKeyDeletion") && contains(s.Action, "kms:DisableKey") && try(s.Resource == var.kms_key_arn, false)
+    ])
+    error_message = "Workload boundary must deny disabling or deleting the telemetry KMS key."
+  }
+
+  assert {
+    condition = anytrue([
+      for s in jsondecode(aws_iam_policy.workload_boundary.policy).Statement :
+      s.Effect == "Deny" && contains(s.Action, "sns:DeleteTopic") && can(regex(":cp-security-alerts\\*$", s.Resource))
+    ])
+    error_message = "Workload boundary must deny deleting the security alert topic."
+  }
+
+  assert {
     condition = one([
       for s in jsondecode(aws_iam_policy.workload_boundary.policy).Statement : s.Action
       if s.Sid == "AllowListedWorkloadServices"

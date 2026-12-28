@@ -14,6 +14,9 @@
 
 locals {
   alarm_arn_pattern = "arn:${local.partition}:cloudwatch:${local.region}:${local.account_id}:alarm:${var.name_prefix}-*"
+
+  # Matches the topic itself and its subscription ARNs (topic-arn:<id>).
+  alert_topic_arn_pattern = "arn:${local.partition}:sns:${local.region}:${local.account_id}:${var.name_prefix}-security-alerts*"
 }
 
 resource "aws_iam_policy" "workload_boundary" {
@@ -108,6 +111,31 @@ resource "aws_iam_policy" "workload_boundary" {
           "cloudwatch:SetAlarmState",
         ]
         Resource = local.alarm_arn_pattern
+      },
+      {
+        # Losing the key makes every encrypted log unreadable, so this is
+        # evidence destruction by another route.
+        Sid    = "DenyDisablingTelemetryKey"
+        Effect = "Deny"
+        Action = [
+          "kms:ScheduleKeyDeletion",
+          "kms:DisableKey",
+          "kms:DisableKeyRotation",
+          "kms:PutKeyPolicy",
+        ]
+        Resource = var.kms_key_arn
+      },
+      {
+        Sid    = "DenyTamperingWithAlertTopic"
+        Effect = "Deny"
+        Action = [
+          "sns:DeleteTopic",
+          "sns:SetTopicAttributes",
+          "sns:AddPermission",
+          "sns:RemovePermission",
+          "sns:Unsubscribe",
+        ]
+        Resource = local.alert_topic_arn_pattern
       },
     ]
   })

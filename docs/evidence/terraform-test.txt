@@ -1,0 +1,35 @@
+tests/root.tftest.hcl... in progress
+  run "core_only_by_default"... pass
+  run "all_features_enabled"... pass
+  run "partial_feature_map_is_accepted"... pass
+  run "rejects_invalid_email"... pass
+  run "rejects_empty_alert_recipients"... pass
+  run "rejects_wildcard_github_subject"... pass
+  run "rejects_oidc_without_subjects"... pass
+  run "rejects_iam_in_boundary_allow_list"... pass
+  run "rejects_disabling_root_usage_alarm"... pass
+  run "allows_disabling_noisy_alarm"... pass
+  run "rejects_invalid_name_prefix"... pass
+  run "rejects_unsupported_log_retention"... pass
+tests/root.tftest.hcl... tearing down
+tests/root.tftest.hcl... pass
+tests/security_controls.tftest.hcl... in progress
+  run "kms_key_rotates_and_scopes_cloudtrail"... pass
+  run "cloudtrail_is_multi_region_validated_and_encrypted"... pass
+  run "object_lock_can_be_enabled"... pass
+  run "archive_must_precede_expiry"... pass
+  run "alert_topic_is_encrypted_and_scoped"... pass
+  run "every_alarm_notifies_the_alert_topic"... pass
+  run "human_roles_require_mfa_and_no_ci_role_by_default"... pass
+  run "github_oidc_role_is_pinned_to_audience_and_subject"... pass
+  run "existing_github_oidc_provider_can_be_reused"... pass
+  run "account_guardrails_are_secure_by_default"... pass
+  run "break_glass_requires_fresh_mfa_and_is_loud"... pass
+  run "siem_pipeline_is_encrypted_and_least_privilege"... pass
+  run "quota_alarms_compare_usage_against_service_quota"... pass
+  run "guardduty_high_severity_findings_are_routed"... pass
+  run "cost_controls_reuse_existing_anomaly_monitor"... pass
+tests/security_controls.tftest.hcl... tearing down
+tests/security_controls.tftest.hcl... pass
+
+Success! 27 passed, 0 failed.

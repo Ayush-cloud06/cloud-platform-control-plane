@@ -33,7 +33,7 @@ module "control_plane" {
 | Capability | What it does | Framework |
 | --- | --- | --- |
 | **Role-only identity** | `admin` and `security-auditor` roles, both **MFA-gated** with bounded sessions. No IAM users. | CIS 1.7 · ISO A.5.15, A.8.2, A.8.5 |
-| **Workload permission boundary** | Caps CI and workload roles. **Denies all IAM** (no privilege escalation) and denies disabling CloudTrail, GuardDuty, Config or the control plane's own alarms and evidence. | ISO A.8.2 · CSF PR.AA-05 |
+| **Workload permission boundary** | Caps CI and workload roles. **Denies all IAM** (no privilege escalation) and denies disabling CloudTrail, GuardDuty, Config or the control plane's own alarms, evidence, KMS key and alert topic. | ISO A.8.2 · CSF PR.AA-05 |
 | **GitHub OIDC for CI** *(opt-in)* | Short-lived credentials pinned to the repository and environment. **No access keys exist to leak.** Wildcard trust is rejected at plan time. | ISO A.5.17 |
 | **Tamper-evident audit trail** | Multi-region CloudTrail with log file validation, SSE-KMS, versioning, access logging, lifecycle to Glacier IR, and optional **S3 Object Lock (WORM)**. | CIS 3.1, 3.2, 3.4, 3.5 · ISO A.8.15, A.5.28 |
 | **Customer-managed encryption** | One rotating KMS key. The key policy is scoped per service with confused-deputy (`aws:SourceArn`) conditions. | CIS 3.5, 3.6 · ISO A.8.24 |
@@ -198,6 +198,12 @@ This is a **single-account** baseline. The honest boundary of what it covers is 
 
 </details>
 <!-- END_TF_DOCS -->
+
+## How this was built
+
+I set the requirements, the controls and the tests, and I reviewed the changes. An AI coding agent (Claude) wrote most of the v1.0.0 implementation, which is why it is the author of those commits. The claims in this README are checked by the 27 `terraform test` cases, Checkov, TFLint and gitleaks in CI, and a sample test run is in [docs/evidence](docs/evidence/README.md).
+
+Built by [Ayush Kumar Yadav](https://github.com/Ayush-cloud06) ([ayushcloud.dev](https://www.ayushcloud.dev/)). Related: [Cloud Policy Engine](https://github.com/Ayush-cloud06/Cloud-Policy-Engine) (before deploy) · [Cloud Security & Compliance Automation](https://github.com/Ayush-cloud06/cloud-security-compliance-automation) (at runtime) · [AWS Automated Remediation Guardrails](https://github.com/Ayush-cloud06/aws-automated-remediation-guardrails) (after a finding) · [Ayka compliance gate](https://github.com/Ayush-cloud06/Ayka-Secure-Technologies-GmbH)
 
 ## License
 
