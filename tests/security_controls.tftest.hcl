@@ -61,6 +61,14 @@ run "cloudtrail_is_multi_region_validated_and_encrypted" {
   }
 
   assert {
+    condition = aws_cloudtrail.this.enable_logging && anytrue([
+      for selector in aws_cloudtrail.this.event_selector :
+      selector.include_management_events && selector.read_write_type == "All" && length(coalesce(selector.exclude_management_event_sources, [])) == 0
+    ])
+    error_message = "CP-09: logging must cover read and write management events without service exclusions."
+  }
+
+  assert {
     condition     = aws_cloudtrail.this.enable_log_file_validation
     error_message = "CIS 3.2: log file integrity validation must be enabled."
   }
@@ -87,20 +95,25 @@ run "cloudtrail_is_multi_region_validated_and_encrypted" {
 
   assert {
     condition = alltrue([
-      aws_s3_bucket_public_access_block.trail.block_public_acls,
-      aws_s3_bucket_public_access_block.trail.block_public_policy,
-      aws_s3_bucket_public_access_block.trail.ignore_public_acls,
-      aws_s3_bucket_public_access_block.trail.restrict_public_buckets,
+      for block in [aws_s3_bucket_public_access_block.trail, aws_s3_bucket_public_access_block.access_logs] :
+      block.block_public_acls && block.block_public_policy && block.ignore_public_acls && block.restrict_public_buckets
     ])
-    error_message = "Trail bucket must block all public access."
+    error_message = "CP-13: both log buckets must enable all four public access protections."
   }
 
   assert {
-    condition = anytrue([
-      for s in jsondecode(aws_s3_bucket_policy.trail.policy).Statement :
-      s.Effect == "Deny" && try(s.Condition.Bool["aws:SecureTransport"], "") == "false"
+    condition = alltrue([
+      for bucket in [
+        { arn = aws_s3_bucket.trail.arn, policy = aws_s3_bucket_policy.trail.policy },
+        { arn = aws_s3_bucket.access_logs.arn, policy = aws_s3_bucket_policy.access_logs.policy }
+        ] : anytrue([
+          for s in jsondecode(bucket.policy).Statement :
+          s.Effect == "Deny" && s.Principal == "*" && s.Action == "s3:*" &&
+          s.Condition == { Bool = { "aws:SecureTransport" = "false" } } &&
+          try(toset(s.Resource) == toset([bucket.arn, "${bucket.arn}/*"]), false)
+      ])
     ])
-    error_message = "CIS 2.1.1: trail bucket must deny non-TLS requests."
+    error_message = "CP-13: the TLS deny must cover all principals, actions, the bucket and all objects on each log bucket."
   }
 
   assert {
@@ -245,6 +258,18 @@ run "human_roles_require_mfa_and_no_ci_role_by_default" {
   }
 
   assert {
+    condition = (
+      aws_iam_role.admin.max_session_duration == 3600 &&
+      aws_iam_role.security_auditor.max_session_duration == 14400 &&
+      aws_iam_role_policy_attachment.admin.role == aws_iam_role.admin.name &&
+      aws_iam_role_policy_attachment.admin.policy_arn == "arn:aws:iam::aws:policy/AdministratorAccess" &&
+      aws_iam_role_policy_attachment.security_auditor.role == aws_iam_role.security_auditor.name &&
+      aws_iam_role_policy_attachment.security_auditor.policy_arn == "arn:aws:iam::aws:policy/SecurityAudit"
+    )
+    error_message = "CP-02: preserve distinct admin and auditor permissions and their default session limits."
+  }
+
+  assert {
     condition     = length(aws_iam_role.workload_automation) == 0
     error_message = "No CI role may exist unless GitHub OIDC is configured."
   }
@@ -262,9 +287,10 @@ run "human_roles_require_mfa_and_no_ci_role_by_default" {
   assert {
     condition = anytrue([
       for s in jsondecode(aws_iam_policy.workload_boundary.policy).Statement :
-      s.Effect == "Deny" && contains(s.Action, "iam:*")
+      s.Effect == "Deny" && s.Resource == "*" &&
+      alltrue([for action in ["iam:*", "organizations:*", "account:*", "sts:AssumeRole"] : contains(s.Action, action)])
     ])
-    error_message = "Workload boundary must deny all IAM actions (privilege escalation)."
+    error_message = "CP-03: deny identity and account control and role chaining across all resources."
   }
 
   assert {
@@ -379,7 +405,12 @@ run "account_guardrails_are_secure_by_default" {
   }
 
   assert {
-    condition     = aws_s3_account_public_access_block.this.block_public_policy && aws_s3_account_public_access_block.this.restrict_public_buckets
+    condition = alltrue([
+      aws_s3_account_public_access_block.this.block_public_acls,
+      aws_s3_account_public_access_block.this.ignore_public_acls,
+      aws_s3_account_public_access_block.this.block_public_policy,
+      aws_s3_account_public_access_block.this.restrict_public_buckets,
+    ])
     error_message = "CIS 2.1.4: account-level S3 Block Public Access must be on."
   }
 
@@ -391,6 +422,16 @@ run "account_guardrails_are_secure_by_default" {
   assert {
     condition     = aws_iam_account_password_policy.this.minimum_password_length >= 14 && aws_iam_account_password_policy.this.password_reuse_prevention >= 24
     error_message = "CIS 1.8/1.9: password policy must require 14+ characters and prevent reuse."
+  }
+
+  assert {
+    condition = alltrue([
+      aws_iam_account_password_policy.this.require_uppercase_characters,
+      aws_iam_account_password_policy.this.require_lowercase_characters,
+      aws_iam_account_password_policy.this.require_numbers,
+      aws_iam_account_password_policy.this.require_symbols,
+    ])
+    error_message = "CP-06: retain all four password complexity requirements."
   }
 
   assert {
