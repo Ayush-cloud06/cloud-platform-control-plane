@@ -8,7 +8,7 @@
 
 A Terraform module that turns a bare AWS account into a **governed, audit-ready account**. It does this in one `apply`: identity, tamper-evident audit logging, CIS-benchmark detection and alerting, plus opt-in break-glass access, SIEM export, GuardDuty and cost guardrails.
 
-Every control is **traced to a framework requirement and backed by an evidence command** an auditor can run, and every automated control is **asserted by a test in CI**. See the [compliance mapping](docs/compliance-mapping.md).
+Every control is **traced to a framework requirement and backed by an evidence command** an auditor can run, and every automated control is **asserted by a test in CI**. See the [compliance mapping](docs/compliance-mapping.md) and [how CI verifies the mapped test results](docs/evidence/README.md).
 
 ```hcl
 module "control_plane" {
@@ -105,6 +105,7 @@ CI follows its own advice: actions are pinned to commit SHAs, the token is `cont
 
 ```bash
 make ci   # validate + lint + test + scan, locally
+make test # initialise and generate control-evidence.json with Python 3
 ```
 
 ## Repository layout

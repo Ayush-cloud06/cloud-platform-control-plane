@@ -29,12 +29,12 @@ Type: **P** = preventive · **D** = detective · **R** = responsive · **M** = m
 | ID | Control | Type | Implementation | Test (`tests/`) | CIS | ISO | CSF | ISA |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | CP-01 | Humans access the account only through roles; no IAM users are created; every human role requires MFA | P | [`modules/iam/roles.tf`](../modules/iam/roles.tf) `aws_iam_role.admin`, `.security_auditor` | `human_roles_require_mfa_and_no_ci_role_by_default` | 1.7 | A.5.15, A.5.16, A.8.5 | PR.AA-01, PR.AA-03 | 4.1.2 |
-| CP-02 | Privileged and audit duties are separated into distinct roles with bounded session lengths (1 h admin, 4 h auditor) | P | [`modules/iam/roles.tf`](../modules/iam/roles.tf) | same as above | — | A.5.3, A.8.2 | PR.AA-05 | 4.2.1 |
+| CP-02 | Privileged and audit duties are separated into distinct roles with bounded session lengths (1 h admin, 4 h auditor) | P | [`modules/iam/roles.tf`](../modules/iam/roles.tf) | `human_roles_require_mfa_and_no_ci_role_by_default` | — | A.5.3, A.8.2 | PR.AA-05 | 4.2.1 |
 | CP-03 | Workload automation is capped by a permission boundary: allow-listed services only; IAM, Organizations and account actions denied; security telemetry and audit evidence cannot be disabled or deleted | P | [`modules/iam/permission_boundary.tf`](../modules/iam/permission_boundary.tf) | `human_roles_require_mfa_and_no_ci_role_by_default`, `rejects_iam_in_boundary_allow_list` | — | A.8.2, A.5.15 | PR.AA-05 | 4.2.1 |
 | CP-04 | CI/CD authenticates with short-lived GitHub OIDC tokens pinned to audience and repository subject; no long-lived access keys exist; wildcard subjects are rejected | P | [`modules/iam/roles.tf`](../modules/iam/roles.tf) `aws_iam_role.workload_automation` | `github_oidc_role_is_pinned_to_audience_and_subject`, `rejects_wildcard_github_subject` | — | A.5.17, A.8.5 | PR.AA-01, PR.AA-03 | 4.1.2 |
 | CP-05 | Emergency (break-glass) access requires named principals and MFA within the last hour, and every use raises an alarm | P, D | [`modules/break_glass/main.tf`](../modules/break_glass/main.tf) | `break_glass_requires_fresh_mfa_and_is_loud` | — | A.8.2, A.5.26 | PR.AA-05, DE.CM-03 | 4.2.1 |
 | CP-06 | IAM password policy: 14+ characters, complexity, 24-password reuse prevention (a backstop, since no IAM users are intended) | P | [`modules/guardrails/main.tf`](../modules/guardrails/main.tf) | `account_guardrails_are_secure_by_default` | 1.8, 1.9 | A.5.17 | PR.AA-01 | 4.1.2 |
-| CP-07 | IAM Access Analyzer continuously flags resources shared outside the account | D | [`modules/guardrails/main.tf`](../modules/guardrails/main.tf) | same as above | 1.20 | A.5.15, A.8.3 | PR.AA-05, DE.CM-09 | 4.2.1 |
+| CP-07 | IAM Access Analyzer continuously flags resources shared outside the account | D | [`modules/guardrails/main.tf`](../modules/guardrails/main.tf) | `account_guardrails_are_secure_by_default` | 1.20 | A.5.15, A.8.3 | PR.AA-05, DE.CM-09 | 4.2.1 |
 | CP-08 | Root user: MFA on, no access keys, no routine use | M, D | [runbook](runbooks/root-account-hardening.md); root use detected by CP-15 | — | 1.4, 1.5, 1.6, 1.7 | A.8.2, A.8.5 | PR.AA-01 | 4.1.2 |
 
 ### Logging and audit evidence
@@ -42,10 +42,10 @@ Type: **P** = preventive · **D** = detective · **R** = responsive · **M** = m
 | ID | Control | Type | Implementation | Test | CIS | ISO | CSF | ISA |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | CP-09 | A multi-region CloudTrail trail records all management events, including global services | D | [`modules/logging/cloudtrail.tf`](../modules/logging/cloudtrail.tf) | `cloudtrail_is_multi_region_validated_and_encrypted` | 3.1 | A.8.15 | PR.PS-04, DE.CM-03 | 5.2.4 |
-| CP-10 | Log integrity: digest-based file validation, bucket versioning, optional S3 Object Lock (WORM) | P, D | [`modules/logging/`](../modules/logging/) | same + `object_lock_can_be_enabled` | 3.2 | A.8.15, A.5.28, A.5.33 | PR.DS-01 | 5.2.4 |
+| CP-10 | Log integrity: digest-based file validation, bucket versioning, optional S3 Object Lock (WORM) | P, D | [`modules/logging/`](../modules/logging/) | `cloudtrail_is_multi_region_validated_and_encrypted`, `object_lock_can_be_enabled` | 3.2 | A.8.15, A.5.28, A.5.33 | PR.DS-01 | 5.2.4 |
 | CP-11 | Audit data is encrypted with a customer-managed KMS key that rotates automatically; the key policy is scoped per service with confused-deputy conditions | P | [`modules/kms/main.tf`](../modules/kms/main.tf) | `kms_key_rotates_and_scopes_cloudtrail` | 3.5, 3.6 | A.8.24 | PR.DS-01 | 5.1.1 |
 | CP-12 | Server access logging is enabled on the CloudTrail bucket | D | [`modules/logging/buckets.tf`](../modules/logging/buckets.tf) | `cloudtrail_is_multi_region_validated_and_encrypted` | 3.4 | A.8.15 | PR.PS-04 | 5.2.4 |
-| CP-13 | Log buckets deny non-TLS requests and block all public access | P | [`modules/logging/buckets.tf`](../modules/logging/buckets.tf) | same | 2.1.1 | A.8.24, A.8.3 | PR.DS-01, PR.DS-02 | 5.1.2 |
+| CP-13 | Log buckets deny non-TLS requests and block all public access | P | [`modules/logging/buckets.tf`](../modules/logging/buckets.tf) | `cloudtrail_is_multi_region_validated_and_encrypted` | 2.1.1 | A.8.24, A.8.3 | PR.DS-01, PR.DS-02 | 5.1.2 |
 | CP-14 | Retention: 365 days in S3 (Glacier IR after 90), 365 days in CloudWatch Logs; minimums enforced by validation | P | [`variables.tf`](../variables.tf), [`modules/logging/`](../modules/logging/) | `rejects_unsupported_log_retention`, `archive_must_precede_expiry` | — | A.5.33, A.8.10, A.8.15 | PR.PS-04 | 5.2.4 |
 
 ### Detection and response
@@ -63,7 +63,7 @@ Type: **P** = preventive · **D** = detective · **R** = responsive · **M** = m
 | ID | Control | Type | Implementation | Test | CIS | ISO | CSF | ISA |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | CP-20 | Account-wide S3 Block Public Access | P | [`modules/guardrails/main.tf`](../modules/guardrails/main.tf) | `account_guardrails_are_secure_by_default` | 2.1.4 | A.8.3, A.8.12 | PR.PS-01 | — |
-| CP-21 | EBS encryption by default | P | [`modules/guardrails/main.tf`](../modules/guardrails/main.tf) | same | 2.2.1 | A.8.24 | PR.DS-01 | 5.1.1 |
+| CP-21 | EBS encryption by default | P | [`modules/guardrails/main.tf`](../modules/guardrails/main.tf) | `account_guardrails_are_secure_by_default` | 2.2.1 | A.8.24 | PR.DS-01 | 5.1.1 |
 | CP-22 | Monthly budget (80% actual and 100% forecast) and daily cost anomaly detection | D | [`modules/cost_controls/main.tf`](../modules/cost_controls/main.tf) | `cost_controls_reuse_existing_anomaly_monitor` | — | A.8.6 | PR.IR-04 | — |
 | CP-23 | EC2 vCPU usage alarms against the live service quota (crypto-mining tripwire) | D | [`modules/quota_monitoring/main.tf`](../modules/quota_monitoring/main.tf) | `quota_alarms_compare_usage_against_service_quota` | — | A.8.6, A.8.16 | PR.IR-04, DE.CM-09 | — |
 | CP-24 | All changes are code-reviewed and gated: fmt, validate, TFLint, `terraform test`, Checkov (SARIF to code scanning), gitleaks; actions pinned to commit SHAs; `contents: read` by default | P | [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) | CI itself | — | A.8.9, A.8.25, A.8.29, A.8.32 | PR.PS-01, PR.PS-06 | 5.2.1 |

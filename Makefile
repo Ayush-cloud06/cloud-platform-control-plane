@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help init fmt validate lint test scan docs ci
+.PHONY: help init fmt validate lint test evidence scan docs ci
 
 EXAMPLES := examples/minimal examples/complete
 
@@ -22,8 +22,11 @@ lint: ## Run TFLint across all modules
 	tflint --init
 	tflint --recursive --format compact
 
-test: init ## Run terraform test against the mocked AWS provider (no credentials needed)
-	terraform test
+test: init evidence ## Initialise and run the mocked control checks
+
+evidence: ## Run after terraform init to produce control-evidence.json
+	python3 -m unittest discover -s scripts
+	python3 scripts/control_evidence.py
 
 scan: ## Run Checkov IaC security scan
 	checkov --config-file .checkov.yml -d .
